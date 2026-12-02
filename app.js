@@ -213,7 +213,12 @@ const CFG = window.NOISE_CONFIG || {};
 const CONFIGURED = !!CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("여기에");
 const LIB_FAIL = CONFIGURED && !window.supabase;        // 라이브러리(CDN)를 못 불러온 경우
 const DEMO = !CONFIGURED || LIB_FAIL;
-const sb = DEMO ? null : window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+// 로그인 잠금을 탭끼리 나눠 쓰지 않게 해요. 다른 탭이 멈춰 있어도 이 탭의 로그인·로그아웃이 막히지 않아요.
+const sb = DEMO ? null : window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {
+  auth:{ persistSession:true, autoRefreshToken:true, lock: async (name, acquireTimeout, fn) => await fn() }
+});
+const withTimeout = (p, ms, text) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(text)), ms))]);
+const SLOW_AUTH = "서버 응답이 늦어요. 열려 있는 NOISE 탭을 모두 닫고 다시 열어 주세요.";
 const ID_DOMAIN = CFG.ID_EMAIL_DOMAIN || "noise.local";   // 아이디를 Supabase 로그인용 이메일 형식으로 바꿀 때 쓰는 꼬리
 let me = null;          // { id, username, nickname }
 let market = [];
@@ -982,7 +987,7 @@ async function submitSignup(e){
     const avail = must(await sb.rpc("is_available", { p_username:f.id, p_nickname:f.nick }));
     if (!avail.username) throw new Error("이미 사용 중인 아이디입니다.");
     if (!avail.nickname) throw new Error("이미 사용 중인 닉네임입니다.");
-    const r = must(await sb.auth.signUp({ email:`${f.id}@${ID_DOMAIN}`, password:f.pw, options:{ data:{ username:f.id, nickname:f.nick } } }));
+    const r = must(await withTimeout(sb.auth.signUp({ email:`${f.id}@${ID_DOMAIN}`, password:f.pw, options:{ data:{ username:f.id, nickname:f.nick } } }), 12000, SLOW_AUTH));
     if (!r.session) throw new Error("가입은 됐지만 로그인되지 않았어요. Supabase에서 'Confirm email'을 꺼 주세요. (README 2-4)");
     await loadMe();
     e.target.reset(); checkSignup(); await loadData(); renderAccount(); renderAll();
@@ -1002,7 +1007,7 @@ async function submitLogin(e){
   }
   const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true; msg.textContent = "";
   try {
-    must(await sb.auth.signInWithPassword({ email:`${id.toLowerCase()}@${ID_DOMAIN}`, password:pw }));
+    must(await withTimeout(sb.auth.signInWithPassword({ email:`${id.toLowerCase()}@${ID_DOMAIN}`, password:pw }), 12000, SLOW_AUTH));
     await loadMe();
     e.target.reset(); await loadData(); renderAccount(); renderAll();
     toast(`${me.nickname} 님, 환영합니다.`);
