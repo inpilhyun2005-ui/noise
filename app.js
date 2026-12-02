@@ -297,12 +297,12 @@ async function loadData(){
   } else {
     try {
       market = must(await sb.from("listings")
-        .select("id,user_id,seller_name,category,title,kind,label,tint,price,condition,content,region,status,views,likes,is_sample,photos,created_at,prev_price,price_dropped_at,bumped_at,profiles(nickname)")
+        .select("id,user_id,seller_name,category,title,kind,label,tint,price,condition,content,region,status,views,likes,is_sample,photos,created_at,prev_price,price_dropped_at,bumped_at,profiles!listings_user_id_fkey(nickname)")
         .order("created_at", { ascending:false })).map(mapListing);
     } catch(e){ market = []; loadErr = "매물: " + ((e && e.message) || e); toast(errText(e)); }
     try {
       posts = must(await sb.from("posts")
-        .select("id,user_id,author_name,cat,title,body,views,likes,pinned,is_sample,board,photos,accepted_comment,created_at,profiles(nickname),comments(count),post_likes(count)")
+        .select("id,user_id,author_name,cat,title,body,views,likes,pinned,is_sample,board,photos,accepted_comment,created_at,profiles!posts_user_id_fkey(nickname),comments(count),post_likes(count)")
         .order("created_at", { ascending:false })).map(mapPost);
     } catch(e){ posts = []; loadErr = (loadErr ? loadErr + " / " : "") + "글: " + ((e && e.message) || e); }
     try {
@@ -873,7 +873,7 @@ async function showPost(id){
     try {
       sb.rpc("increment_post_view", { p_post:pid }).then(() => {});
       row = must(await sb.from("posts")
-        .select("id,user_id,author_name,cat,title,body,views,likes,pinned,is_sample,board,photos,accepted_comment,created_at,profiles(nickname),post_likes(count),comments(id,user_id,body,created_at,author_name,profiles(nickname),comment_likes(count))")
+        .select("id,user_id,author_name,cat,title,body,views,likes,pinned,is_sample,board,photos,accepted_comment,created_at,profiles!posts_user_id_fkey(nickname),post_likes(count),comments(id,user_id,body,created_at,author_name,profiles!comments_user_id_fkey(nickname),comment_likes(count))")
         .eq("id", pid).order("created_at", { referencedTable:"comments", ascending:true }).maybeSingle());
     } catch(e){}
   }
@@ -1984,7 +1984,7 @@ async function loadArtistNotes(aid){
     return [...mine, ...samples].sort((a, b) => String(b.at).localeCompare(String(a.at)));
   }
   if (!sb) return AR_NOTE_SAMPLES.filter(n => n.artist_id === aid).map(n => ({ id:n.id, name:n.author_name, userId:null, body:n.body, at:n.created_at, likes:n.base }));
-  const rows = must(await sb.from("artist_notes").select("id,user_id,author_name,body,created_at,profiles(nickname),artist_note_likes(count)").eq("artist_id", aid).order("created_at", { ascending:false }).limit(60));
+  const rows = must(await sb.from("artist_notes").select("id,user_id,author_name,body,created_at,profiles!artist_notes_user_id_fkey(nickname),artist_note_likes(count)").eq("artist_id", aid).order("created_at", { ascending:false }).limit(60));
   return rows.map(r => ({ id:r.id, name:(r.profiles && r.profiles.nickname) || r.author_name || "회원", userId:r.user_id, body:r.body, at:r.created_at, likes:(r.artist_note_likes && r.artist_note_likes[0] && r.artist_note_likes[0].count) || 0 }));
 }
 async function addArNote(aid, body){
