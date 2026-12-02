@@ -8,7 +8,7 @@
 // =========================================================
 window.NOISE_CONFIG = {
   SUPABASE_URL: "여기에 Project URL",        // 예: https://abcdefgh.supabase.co
-  SUPABASE_ANON_KEY: "여기에 anon public 키", // eyJ... 로 시작하는 긴 문자열
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3cGR0eXBkb2V5c25saWN0c3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNzQ3MDcsImV4cCI6MjExMTc1MDcwN30.s4tCek_m64hdAoQAdEuC7ZAiCs1IvLvIUoTw7lSVLVU", // eyJ... 로 시작하는 긴 문자열
 
   // 아이디로 로그인하기 위해 내부적으로 "아이디@이 주소" 형태를 씁니다. 실제 메일은 가지 않습니다.
   // 가입할 때 '주소 형식이 거절됐어요'가 뜨면 내 pages.dev 주소로 바꾸세요. 예: "noise-abc.pages.dev"
