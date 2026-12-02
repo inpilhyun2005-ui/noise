@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="연주자를 위한 중고 악기 마켓과 톤 커뮤니티, NOISE">
+<meta name="description" content="기타리스트를 검색하면 그 사람의 이야기와 장비를 알려 주는 기타리스트 사전, 그리고 그 소리를 내는 중고 장비 마켓 NOISE">
 <meta name="theme-color" content="#000000">
-<title>NOISE 중고 악기 마켓</title>
+<title>NOISE 기타리스트 사전 &amp; 장비 마켓</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cpath d='M9 23V9l14 14V9' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
@@ -29,9 +29,10 @@
     <div class="bar-left">
       <a class="logo" href="#home" aria-label="NOISE 홈"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5l14 14V5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"/></svg><span>NOISE</span></a>
       <nav id="nav" aria-label="주 메뉴">
-        <a href="#market" data-v="market">마켓</a>
-        <a href="#community" data-v="community">커뮤니티</a>
+        <a href="#artists" data-v="artists">기타리스트</a>
         <a href="#board" data-v="board">페달보드</a>
+        <a href="#community" data-v="community">커뮤니티</a>
+        <a href="#market" data-v="market">마켓</a>
         <a href="#sell" data-v="sell">판매하기</a>
       </nav>
     </div>
@@ -53,27 +54,45 @@
   <section class="view" id="v-home">
     <div class="hero">
       <div class="wrap hero-head">
-        <h1>소리를 물려주는<br>가장 좋은 방법</h1>
-        <p class="lead">연주자가 직접 쓰던 기타와 앰프, 이펙터를 사고팔고, 톤 고민을 함께 나누는 곳.</p>
-        <div class="cta">
-          <a class="btn primary" href="#market">매물 둘러보기</a>
-          <a class="btn outline" href="#sell">판매 글 쓰기</a>
-        </div>
+        <h1>그 소리,<br>누가 냈을까</h1>
+        <p class="lead">기타리스트 이름을 검색하면 어떤 사람인지, 어떤 기타와 이펙터로 그 소리를 냈는지 알려 드려요.</p>
+        <form class="hero-search" id="home-ar-form" role="search" autocomplete="off">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <label class="sr" for="home-ar-q">기타리스트 이름</label>
+          <input id="home-ar-q" type="search" placeholder="기타리스트 이름 (예: 존 메이어, Slash)" aria-controls="home-ar-sug" aria-autocomplete="list">
+          <button class="btn primary" type="submit">찾기</button>
+          <div class="hero-sug" id="home-ar-sug" role="listbox" hidden></div>
+        </form>
+        <div class="hero-picks" id="home-picks"></div>
       </div>
       <div class="stage" id="hero-art" aria-hidden="true"></div>
       <div class="wrap"><div class="stats" id="stats"></div></div>
     </div>
 
+    <div class="wrap band" id="home-artist"></div>
+
+    <div class="wrap quiz-band">
+      <a class="quiz-cta" href="#quiz">
+        <span class="qc-copy"><b>나랑 맞는 기타리스트는 누구일까?</b><span>좋아하는 음악과 소리 취향, 질문 5개면 알려 드려요. 그 사람의 장비와 페달보드까지 바로 이어져요.</span></span>
+        <span class="btn primary">테스트 시작</span>
+      </a>
+    </div>
+
+    <div class="wrap band genre-band">
+      <div class="head-row"><div><h2>장르로 찾기</h2><p class="sub">좋아하는 장르의 기타리스트를 모아 봤어요.</p></div><a class="link" href="#artists">기타리스트 전체 보기</a></div>
+      <div class="genres" id="home-genres"></div>
+    </div>
+
     <div class="wrap band">
       <div class="head-row">
-        <div><h2>지금 판매 중인 장비</h2><p class="sub">연주자의 손을 거친 장비를 카테고리별로 둘러보세요.</p></div>
+        <div><h2>그 소리를 내는 장비, 중고로</h2><p class="sub">기타리스트들이 쓰는 기타와 앰프, 이펙터를 NOISE 마켓에서 찾아보세요.</p></div>
         <a class="link" href="#market">매물 전체 보기</a>
       </div>
       <div class="tabs" id="home-tabs" role="tablist" aria-label="카테고리"></div>
       <div class="grid" id="recent"></div>
     </div>
 
-    <div id="features"></div>
+    <div id="features" hidden></div>
 
     <div class="wrap band trio-band">
       <div class="head-row center"><div><h2>안심하고 거래하도록</h2><p class="sub">NOISE에서 거래할 때 이렇게 지켜 드려요.</p></div></div>
@@ -104,8 +123,8 @@
     <div class="join-band" id="join-band">
       <div class="wrap join-in">
         <div>
-          <h2>쓰던 장비, 다음 주인을 찾아 주세요.</h2>
-          <p class="sub">가입하면 판매 글과 커뮤니티 글을 바로 쓸 수 있어요. 연락처는 구매자가 요청할 때만 보여요.</p>
+          <h2>좋아하는 기타리스트 이야기, 같이 해요.</h2>
+          <p class="sub">가입하면 커뮤니티에 글을 쓰고, 페달보드를 공유하고, 쓰던 장비를 팔 수 있어요.</p>
         </div>
         <a class="btn primary" href="#signup" id="join-cta">무료로 가입하기</a>
       </div>
@@ -188,6 +207,42 @@
       <div class="pb-palette-head"><h3>이펙터 고르기</h3><p class="sub">눌러서 보드에 추가하세요. 보드 위에서는 끌어서 순서를 바꿀 수 있어요.</p></div>
       <div class="palette" id="palette"></div>
     </div>
+  </section>
+
+  <!-- ================= 기타리스트 ================= -->
+  <section class="view" id="v-artists">
+    <div class="wrap band">
+      <div class="title-row">
+        <div><h2 class="page-title">기타리스트</h2><p class="sub">이름을 검색하면 어떤 사람인지, 어떤 장비로 그 소리를 냈는지 알려 드려요.</p></div>
+        <div class="ar-links"><a class="btn outline sm" href="#timeline">연대별로 보기</a><a class="btn primary sm" href="#quiz">나랑 맞는 기타리스트 찾기</a></div>
+      </div>
+      <form class="ar-search" id="ar-form" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <label class="sr" for="ar-q">기타리스트 이름</label>
+        <input id="ar-q" type="search" autocomplete="off" placeholder="예: 존 메이어, Slash, 신중현">
+        <button class="btn primary" type="submit">찾기</button>
+      </form>
+      <div class="tabs" id="ar-tabs" role="tablist" aria-label="장르"></div>
+      <p class="sub small" id="ar-count"></p>
+      <div id="ar-wiki"></div>
+      <div class="ar-grid" id="ar-list"></div>
+    </div>
+  </section>
+  <section class="view" id="v-quiz">
+    <div class="wrap band narrow-quiz" id="quiz-view"></div>
+  </section>
+  <section class="view" id="v-timeline">
+    <div class="wrap band">
+      <div class="title-row">
+        <div><h2 class="page-title">연대별 기타리스트</h2><p class="sub">태어난 해 순서로 보면 기타 소리가 어떻게 바뀌어 왔는지 보여요.</p></div>
+        <a class="btn outline sm" href="#artists">기타리스트 목록으로</a>
+      </div>
+      <nav class="tl-nav" id="tl-nav" aria-label="연대 바로가기"></nav>
+      <div class="tl" id="tl-list"></div>
+    </div>
+  </section>
+  <section class="view" id="v-artist">
+    <div class="wrap band" id="artist-view"></div>
   </section>
 
   <!-- ================= 상품 상세 ================= -->
@@ -350,9 +405,10 @@
   <div class="wrap foot">
     <div class="foot-brand">
       <a class="logo" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5l14 14V5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"/></svg><span>NOISE</span></a>
-      <p>연주자를 위한 중고 악기 마켓과 톤 커뮤니티.</p>
+      <p>기타리스트를 찾아보고, 그 소리를 내는 장비를 사고파는 곳.</p>
     </div>
     <nav class="foot-nav" aria-label="바닥 메뉴">
+      <div><h4>기타리스트</h4><a href="#artists">기타리스트 사전</a><a href="#quiz">나랑 맞는 기타리스트</a><a href="#timeline">연대별 보기</a></div>
       <div><h4>마켓</h4><a href="#market">전체 매물</a><a href="#sell">판매 글 쓰기</a></div>
       <div><h4>커뮤니티</h4><a href="#community">전체 글</a><a href="#community">합주 구인</a></div>
       <div><h4>계정</h4><a href="#login">로그인</a><a href="#signup">회원가입</a><a href="#admin" id="admin-foot" hidden>운영자 페이지</a></div>
@@ -362,8 +418,9 @@
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="js/config.js"></script>
-<script src="js/seed-data.js"></script>
-<script src="js/app.js"></script>
+<script src="config.js"></script>
+<script src="seed-data.js"></script>
+<script src="artists.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

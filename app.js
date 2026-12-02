@@ -511,7 +511,7 @@ function renderAccount(){
   renderWriteBox();
 }
 async function logout(){
-  if (sb) await sb.auth.signOut(); else if (DEMO) { LB.logout(); convs = []; unread = {}; notes = []; myPostLikes = new Set(); myCommentLikes = new Set(); renderChatBadge(); renderBellCount(); }
+  if (sb) await sb.auth.signOut(); else if (DEMO) { LB.logout(); arFavs = new Set(); arMyNoteLikes = new Set(); convs = []; unread = {}; notes = []; myPostLikes = new Set(); myCommentLikes = new Set(); renderChatBadge(); renderBellCount(); }
   me = null; await loadData(); renderAccount(); renderAll(); route(); toast("로그아웃되었습니다.");
 }
 
@@ -521,7 +521,8 @@ function renderHome(){
   const sold = market.filter(m => m.status === "판매완료").length;
   const onsale = market.filter(m => m.status === "판매중").length;
   const comments = posts.reduce((t,p) => t + p.commentCount, 0);
-  $("#stats").innerHTML = [[onsale,"판매 중인 매물"],[sold,"거래 완료"],[posts.length,"커뮤니티 글"],[comments,"댓글"]]
+  const AR = window.NOISE_ARTISTS || [];
+  $("#stats").innerHTML = [[AR.length,"기타리스트"],[AR.reduce((t, x) => t + x.songs.length, 0),"대표곡"],[onsale,"판매 중인 장비"],[posts.length,"커뮤니티 글"]]
     .map(([n,l]) => `<div class="stat"><b>${num(n)}</b><span>${l}</span></div>`).join("");
   $("#home-tabs").innerHTML = cats.map(c => `<button class="tab ${c===homeCat?"on":""}" data-homecat="${c}" role="tab" aria-selected="${c===homeCat}">${c}</button>`).join("");
   const live = market.filter(m => m.status !== "판매완료" && (homeCat === "전체" || m.category === homeCat));
@@ -584,7 +585,7 @@ function gearSlug(item){
   }
   return GENERIC[item.kind] || "generic-strat";
 }
-const gearSrc = item => `images/gear/${gearSlug(item)}.webp`;
+const gearSrc = item => `gear-${gearSlug(item)}.webp`;
 const renderImg = (item, cls = "") => `<img class="render ${cls}" src="${gearSrc(item)}" alt="${esc(item.title)} 일러스트" loading="lazy" decoding="async">`;
 
 // 사진이 있으면 사진, 없으면 모델별 렌더 이미지
@@ -955,7 +956,7 @@ async function submitSignup(e){
   if (!f.valid) { msg.textContent = "입력한 내용을 다시 확인해 주세요."; return; }
   if (DEMO) {
     try { LB.signup(f.id, f.nick, f.pw); await loadMe(); e.target.reset(); checkSignup(); await loadData(); await afterAuth();
-      toast(me.isAdmin ? `${me.nickname} 님, 환영해요! 미리보기에서는 첫 가입 계정이 운영자예요.` : `${me.nickname} 님, 가입을 환영합니다.`); location.hash = "#market"; }
+      toast(me.isAdmin ? `${me.nickname} 님, 환영해요! 미리보기에서는 첫 가입 계정이 운영자예요.` : `${me.nickname} 님, 가입을 환영합니다.`); location.hash = "#home"; }
     catch(err){ msg.textContent = errText(err); }
     return;
   }
@@ -1310,15 +1311,17 @@ async function submitReview(e){
 }
 
 /* ---------- 마이페이지 ---------- */
-let meTab = "items";
+let meTab = "artists";
 function renderMe(){
   const box = $("#me-view");
   if (!me) { box.innerHTML = `<div class="chat-empty"><p>마이페이지는 로그인 후 볼 수 있어요.</p><a class="btn primary" href="#login">로그인</a></div>`; return; }
   const mine = market.filter(m => m.mine), st = sellerStats(me.nickname);
   const myPosts = posts.filter(p => p.userId === me.id);
   const savedItems = market.filter(m => saved.includes(m.id));
-  const tabs = [["items","내 매물",mine.length],["saved","찜한 매물",savedItems.length],["posts","내 글",myPosts.length],["reviews","받은 후기",st.count]];
-  const body = meTab === "items" ? (mine.length ? `<div class="grid">${mine.map(cardHTML).join("")}</div>` : `<div class="chat-empty"><p>아직 올린 매물이 없어요.</p><a class="btn primary" href="#sell">판매 글 쓰기</a></div>`)
+  const favArtists = ARTISTS.filter(x => arFavs.has(x.id));
+  const tabs = [["artists","즐겨찾기 기타리스트",favArtists.length],["items","내 매물",mine.length],["saved","찜한 매물",savedItems.length],["posts","내 글",myPosts.length],["reviews","받은 후기",st.count]];
+  const body = meTab === "artists" ? (favArtists.length ? `<div class="ar-grid">${favArtists.map(arCardHTML).join("")}</div>` : `<div class="chat-empty"><p>아직 즐겨찾기한 기타리스트가 없어요.</p><a class="btn primary" href="#artists">기타리스트 둘러보기</a></div>`)
+    : meTab === "items" ? (mine.length ? `<div class="grid">${mine.map(cardHTML).join("")}</div>` : `<div class="chat-empty"><p>아직 올린 매물이 없어요.</p><a class="btn primary" href="#sell">판매 글 쓰기</a></div>`)
     : meTab === "saved" ? (savedItems.length ? `<div class="grid">${savedItems.map(cardHTML).join("")}</div>` : `<p class="empty">찜한 매물이 없어요. 매물의 하트를 눌러 담아 보세요.</p>`)
     : meTab === "posts" ? (myPosts.length ? `<div class="list">${sortPosts(myPosts).map(rowHTML).join("")}</div>` : `<p class="empty">아직 쓴 글이 없어요.</p>`)
     : (st.count ? `<div class="reviews">${st.rs.map(reviewHTML).join("")}</div>` : `<p class="empty">아직 받은 후기가 없어요. 거래를 마친 구매자가 후기를 남길 수 있어요.</p>`);
@@ -1356,34 +1359,34 @@ function renderBoard(){
   $("#presets").innerHTML = `<span class="sub">추천 보드</span>` + PRESETS.map(([n], i) => `<button class="tab" type="button" data-preset="${i}">${esc(n)}</button>`).join("");
   const slots = board.map((s, i) => { const p = pedalInfo(s);
     return `<div class="slot" draggable="true" data-slot="${i}">
-      <div class="slot-img"><img src="images/gear/${s}.webp" alt="${esc(p.name)}" draggable="false"></div>
+      <div class="slot-img"><img src="gear-${s}.webp" alt="${esc(p.name)}" draggable="false"></div>
       <span class="slot-n">${i + 1}</span>
       <div class="slot-name"><b>${esc(p.name)}</b><span>${esc(p.type)}</span></div>
       <div class="slot-ctl"><button type="button" data-mv="${i}" data-dir="-1" aria-label="${esc(p.name)} 앞으로" ${i === 0 ? "disabled" : ""}>‹</button><button type="button" data-rmslot="${i}" aria-label="${esc(p.name)} 빼기">×</button><button type="button" data-mv="${i}" data-dir="1" aria-label="${esc(p.name)} 뒤로" ${i === board.length - 1 ? "disabled" : ""}>›</button></div>
     </div>`; }).join(`<span class="cable" aria-hidden="true"></span>`);
   $("#pb").innerHTML = `<div class="pb-chain">
-      <div class="pb-end"><img src="images/gear/generic-strat.webp" alt=""><span>기타</span></div><span class="cable" aria-hidden="true"></span>
+      <div class="pb-end"><img src="gear-generic-strat.webp" alt=""><span>기타</span></div><span class="cable" aria-hidden="true"></span>
       ${board.length ? slots : `<div class="slot empty-slot"><p>아래에서 이펙터를 골라 보드에 올려 보세요.</p></div>`}
-      <span class="cable" aria-hidden="true"></span><div class="pb-end amp"><img src="images/gear/deluxe-reverb.webp" alt=""><span>앰프</span></div>
+      <span class="cable" aria-hidden="true"></span><div class="pb-end amp"><img src="gear-deluxe-reverb.webp" alt=""><span>앰프</span></div>
     </div>
     <div class="pb-tools"><span class="sub">${board.length} / ${MAX_BOARD}개 · 소리는 왼쪽에서 오른쪽으로 흘러요</span>
       <div><button class="btn outline sm" type="button" id="pb-sort" ${board.length < 2 ? "disabled" : ""}>추천 순서로 정렬</button><button class="btn outline sm" type="button" id="pb-clear" ${board.length ? "" : "disabled"}>비우기</button></div></div>`;
   let total = 0, missing = 0;
   const rows = board.map(s => { const p = pedalInfo(s), pm = pedalMarket(s); if (pm.avg) total += pm.avg; else missing++;
-    return `<li><img src="images/gear/${s}.webp" alt=""><span class="ps-name"><b>${esc(p.name)}</b><span>${esc(p.type)}</span></span><span class="ps-price">${pm.avg ? won(pm.avg) : "시세 없음"}</span>${pm.live.length ? `<a class="ps-buy" href="#market" data-buyq="${esc(p.name.split(" ").slice(-1)[0])}">매물 ${pm.live.length}</a>` : `<span class="ps-buy off">매물 없음</span>`}</li>`; }).join("");
+    return `<li><img src="gear-${s}.webp" alt=""><span class="ps-name"><b>${esc(p.name)}</b><span>${esc(p.type)}</span></span><span class="ps-price">${pm.avg ? won(pm.avg) : "시세 없음"}</span>${pm.live.length ? `<a class="ps-buy" href="#market" data-buyq="${esc(p.name.split(" ").slice(-1)[0])}">매물 ${pm.live.length}</a>` : `<span class="ps-buy off">매물 없음</span>`}</li>`; }).join("");
   $("#pb-summary").innerHTML = `<h3>이 보드, 중고로 맞추면</h3>
     <div class="ps-total">${board.length ? won(total) : "0<small>원</small>"}</div>
     <p class="sub">NOISE 매물 평균 가격 기준${missing ? `, 시세 없는 ${missing}개 제외` : ""}</p>
     <ul class="ps-list">${rows || `<li class="ps-empty">보드가 비어 있어요.</li>`}</ul>`;
   $("#palette").innerHTML = PEDALS.map(p => { const pm = pedalMarket(p.slug), on = board.includes(p.slug);
     return `<button class="pedal-card ${on ? "on" : ""}" type="button" data-addpedal="${p.slug}" ${board.length >= MAX_BOARD ? "disabled" : ""}>
-      <span class="pc-img"><img src="images/gear/${p.slug}.webp" alt=""></span>
+      <span class="pc-img"><img src="gear-${p.slug}.webp" alt=""></span>
       <span class="pc-type">${esc(p.type)}</span><b>${esc(p.name)}</b>
       <span class="pc-meta">${pm.avg ? `시세 ${won(pm.avg)}` : "시세 없음"}</span>
       <span class="pc-add">${on ? "보드에 있음 · 한 번 더 추가" : "보드에 추가"}</span></button>`; }).join("");
 }
 function boardMini(list, withLoad){
-  return `<div class="board-mini"><div class="bm-chain">${list.filter(pedalInfo).map(s => `<figure><img src="images/gear/${s}.webp" alt="${esc(pedalInfo(s).name)}"><figcaption>${esc(pedalInfo(s).name)}</figcaption></figure>`).join(`<span class="cable" aria-hidden="true"></span>`)}</div>
+  return `<div class="board-mini"><div class="bm-chain">${list.filter(pedalInfo).map(s => `<figure><img src="gear-${s}.webp" alt="${esc(pedalInfo(s).name)}"><figcaption>${esc(pedalInfo(s).name)}</figcaption></figure>`).join(`<span class="cable" aria-hidden="true"></span>`)}</div>
     ${withLoad ? `<button class="btn outline sm" type="button" data-loadboard="${esc(list.join(","))}">이 보드 불러와서 고쳐 보기</button>` : ""}</div>`;
 }
 let dragFrom = null;
@@ -1624,6 +1627,7 @@ async function deleteItem(btn, id){
 /* ---------- 커뮤니티: 좋아요 ---------- */
 let myPostLikes = new Set(), myCommentLikes = new Set();
 async function loadMyLikes(){
+  await loadArtistMeta();
   if (DEMO && me) { myPostLikes = LB.myLikes("post"); myCommentLikes = LB.myLikes("comment"); return; }
   if (!sb || !me) { myPostLikes = new Set(); myCommentLikes = new Set(); return; }
   try {
@@ -1795,17 +1799,459 @@ async function clearSamples(btn){
   catch(err){ toast(errText(err)); }
 }
 
+/* ================= 기타리스트 사전 ================= */
+const ARTISTS = window.NOISE_ARTISTS || [];
+const AR_TAGS = ["전체","록","블루스","메탈","재즈","펑크(Funk)","어쿠스틱","컨트리","국내","일본"];
+let arTag = "전체";
+const arNorm = t => String(t).toLowerCase().replace(/[\s'’.\-·/]/g, "");
+const arInitials = a => a.name.replace(/^The /, "").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+function arMatch(a, q){
+  if (!q) return true;
+  const n = arNorm(q);
+  return [a.name, a.ko, ...a.aka, ...a.acts, ...a.tags].some(x => arNorm(x).includes(n));
+}
+function arList(){
+  const q = $("#ar-q").value.trim();
+  return ARTISTS.filter(a => (arTag === "전체" || a.tags.includes(arTag) || (arTag === "어쿠스틱" && a.tags.includes("핑거스타일"))) && (!arOnlyFav || arFavs.has(a.id)) && arMatch(a, q));
+}
+function arCardHTML(a){
+  const g = a.gear[0];
+  return `<a class="ar-card" href="#artist-${a.id}">
+    <span class="ar-mono" aria-hidden="true">${esc(arInitials(a))}</span>${arFavs.has(a.id) ? `<span class="ar-favmark" title="즐겨찾기한 기타리스트">${ICON.heart}</span>` : ""}
+    <img class="ar-gear" src="gear-${g.r}.webp" alt="" loading="lazy" decoding="async">
+    <span class="ar-meta"><b>${esc(a.ko)}</b><span class="ar-en">${esc(a.name)}</span></span>
+    <span class="ar-line">${esc(a.line)}</span>
+    <span class="chips">${a.tags.slice(0, 3).map(t => `<span>${esc(t)}</span>`).join("")}</span>
+  </a>`;
+}
+function renderArtists(){
+  $("#ar-tabs").innerHTML = AR_TAGS.map(t => `<button class="tab ${t === arTag ? "on" : ""}" type="button" data-artag="${esc(t)}" role="tab" aria-selected="${t === arTag}">${esc(t)}</button>`).join("") + `<button class="tab fav-only ${arOnlyFav ? "on" : ""}" type="button" data-arfavonly aria-pressed="${arOnlyFav}">${ICON.heart} 즐겨찾기만${arFavs.size ? ` ${arFavs.size}` : ""}</button>`;
+  const list = arList(), q = $("#ar-q").value.trim();
+  $("#ar-count").textContent = q ? `‘${q}’ 검색 결과 ${list.length}명` : arOnlyFav ? `즐겨찾기한 기타리스트 ${list.length}명` : arTag !== "전체" ? `${arTag} 기타리스트 ${list.length}명` : `NOISE 기타리스트 사전 ${ARTISTS.length}명`;
+  if (arOnlyFav && !list.length && !q) { $("#ar-list").innerHTML = `<p class="empty">아직 즐겨찾기한 기타리스트가 없어요. 기타리스트 페이지에서 하트를 눌러 보세요.</p>`; $("#ar-wiki").innerHTML = ""; return; }
+  $("#ar-list").innerHTML = list.map(arCardHTML).join("");
+  if (!q) { $("#ar-wiki").innerHTML = ""; return; }
+  $("#ar-wiki").innerHTML = list.length
+    ? `<p class="ar-more">찾는 사람이 아니면 <button type="button" class="linkish" data-wiki="${esc(q)}">위키백과에서 ‘${esc(q)}’ 찾기</button></p>`
+    : `<div class="ar-miss"><p>사전에 아직 없는 이름이에요.</p><button class="btn primary sm" type="button" data-wiki="${esc(q)}">위키백과에서 찾아보기</button></div>`;
+}
+// 사전에 없는 사람은 위키백과 요약을 가져와 보여 줘요(글만, 사진은 안 씀)
+async function wikiSearch(q){
+  const box = $("#ar-wiki");
+  box.innerHTML = `<div class="wiki-card"><p class="sub">위키백과에서 ‘${esc(q)}’ 찾는 중…</p></div>`;
+  const api = (lang, params) => fetch(`https://${lang}.wikipedia.org/w/api.php?${new URLSearchParams({ format:"json", origin:"*", ...params })}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  try {
+    let lang = "ko";
+    let hits = (await api("ko", { action:"query", list:"search", srsearch:`${q} 기타리스트`, srlimit:"5" })).query.search;
+    if (!hits.length) hits = (await api("ko", { action:"query", list:"search", srsearch:q, srlimit:"5" })).query.search;
+    if (!hits.length) { lang = "en"; hits = (await api("en", { action:"query", list:"search", srsearch:`${q} guitarist`, srlimit:"5" })).query.search; }
+    if (!hits.length) { box.innerHTML = `<div class="wiki-card"><p>위키백과에서도 ‘${esc(q)}’을(를) 찾지 못했어요. 철자나 띄어쓰기를 바꿔 보세요.</p></div>`; return; }
+    await wikiShow(lang, hits[0].title, hits.slice(1).map(h => h.title));
+  } catch(e) {
+    box.innerHTML = `<div class="wiki-card"><p>위키백과에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.</p><button class="btn outline sm" type="button" data-wiki="${esc(q)}">다시 시도</button></div>`;
+  }
+}
+async function wikiShow(lang, title, others = []){
+  const box = $("#ar-wiki");
+  try {
+    const d = (await fetch(`https://${lang}.wikipedia.org/w/api.php?${new URLSearchParams({ format:"json", origin:"*", action:"query", prop:"extracts|info", exintro:"1", explaintext:"1", exsentences:"5", inprop:"url", redirects:"1", titles:title })}`).then(r => r.json())).query.pages;
+    const p = Object.values(d)[0];
+    if (!p || p.missing !== undefined) throw new Error("missing");
+    const text = (p.extract || "").trim() || "요약이 없는 문서예요. 아래 링크에서 전체 문서를 볼 수 있어요.";
+    box.innerHTML = `<article class="wiki-card">
+      <p class="wiki-src">위키백과${lang === "en" ? " (영어)" : ""} 요약</p>
+      <h3>${esc(p.title)}</h3>
+      <p class="wiki-text">${esc(text)}</p>
+      <p class="wiki-foot">출처: <a href="${esc(p.fullurl)}" target="_blank" rel="noopener">위키백과 ‘${esc(p.title)}’</a> · CC BY-SA 4.0</p>
+      ${others.length ? `<div class="wiki-others"><span class="sub">이 사람이 아니면</span>${others.map(o => `<button class="tab" type="button" data-wikit="${esc(o)}" data-wikil="${lang}">${esc(o)}</button>`).join("")}</div>` : ""}
+    </article>`;
+  } catch(e) {
+    box.innerHTML = `<div class="wiki-card"><p>문서를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p></div>`;
+  }
+}
+function gearCount(q){
+  if (!q) return 0;
+  const n = q.toLowerCase();
+  return market.filter(m => m.status !== "판매완료" && (m.title + " " + m.content).toLowerCase().includes(n)).length;
+}
+function renderArtist(id){
+  const a = ARTISTS.find(x => x.id === id), v = $("#artist-view");
+  if (!a) { v.innerHTML = `<p class="empty">찾는 기타리스트가 없어요. <a class="link" href="#artists">기타리스트 목록으로</a></p>`; return; }
+  const main = a.gear[0];
+  const names = [a.ko, a.name, ...a.aka].map(x => x.toLowerCase());
+  const related = posts.filter(p => names.some(n => n.length > 1 && (p.title + " " + p.body).toLowerCase().includes(n))).slice(0, 4);
+  const similar = ARTISTS.filter(x => x.id !== a.id && x.tags.some(t => a.tags.includes(t))).sort((x, y) => y.tags.filter(t => a.tags.includes(t)).length - x.tags.filter(t => a.tags.includes(t)).length || ((x.id.length * 7 + a.id.length) % 5) - ((y.id.length * 7 + a.id.length) % 5)).slice(0, 4);
+  const relA = (a.rel || []).map(r => ARTISTS.find(x => x.id === r)).filter(Boolean);
+  const similarAll = [...relA, ...similar.filter(x => !relA.includes(x))].slice(0, 4);
+  const yt = s => `https://www.youtube.com/results?search_query=${encodeURIComponent(a.name + " " + s.replace(/\s*\(.*\)$/, ""))}`;
+  v.innerHTML = `
+    <a class="back" href="#artists">기타리스트 목록으로</a>
+    <header class="ar-hero">
+      <div class="ar-hero-copy">
+        <p class="ar-tags">${a.tags.map(t => `<span>${esc(t)}</span>`).join("")}</p>
+        <h1>${esc(a.ko)}</h1>
+        <p class="ar-en-big">${esc(a.name)}</p>
+        <p class="ar-lede">${esc(a.line)}</p>
+        <div class="ar-actions">${favBtnHTML(a)}</div>
+        <dl class="ar-facts">
+          <div><dt>활동</dt><dd>${esc(a.life)}</dd></div>
+          <div><dt>출신</dt><dd>${esc(a.from)}</dd></div>
+          ${a.acts.length ? `<div><dt>밴드·활동</dt><dd>${a.acts.map(esc).join(", ")}</dd></div>` : ""}
+        </dl>
+      </div>
+      <div class="ar-hero-art" aria-hidden="true">
+        <span class="ar-mono big">${esc(arInitials(a))}</span>
+        <img src="gear-${main.r}.webp" alt="">
+        <span class="ar-cap">${esc(main.n)}</span>
+      </div>
+    </header>
+    <div class="ar-body">
+      <section class="ar-sec">
+        <h2>어떤 사람인가요</h2>
+        <p class="ar-bio">${esc(a.bio)}</p>
+        <h3>이런 소리를 내요</h3>
+        <p class="ar-sound">${esc(a.sound)}</p>
+      </section>
+      <section class="ar-sec">
+        <h2>대표곡</h2>
+        <ol class="ar-songs">${a.songs.map(s => `<li><span>${esc(s)}</span><a href="${yt(s)}" target="_blank" rel="noopener" aria-label="${esc(s)} 유튜브에서 듣기">유튜브에서 듣기</a></li>`).join("")}</ol>
+      </section>
+    </div>
+    <section class="ar-sec wide">
+      <div class="head-row"><div><h2>쓰는 장비</h2><p class="sub">비슷한 장비가 NOISE 마켓에 있으면 바로 볼 수 있어요.</p></div></div>
+      <ul class="ar-gearlist">${a.gear.map(g => { const c = gearCount(g.q);
+        return `<li><div class="ag-img"><img src="gear-${g.r}.webp" alt="" loading="lazy"></div>
+          <div class="ag-txt"><span class="ag-type">${esc(g.t)}</span><b>${esc(g.n)}</b></div>
+          ${c ? `<button class="btn outline sm" type="button" data-gearq="${esc(g.q)}">마켓 매물 ${c}개</button>` : `<span class="ag-none">마켓에 비슷한 매물 없음</span>`}</li>`; }).join("")}</ul>
+    </section>
+    ${a.board.length ? `<section class="ar-sec wide">
+      <div class="head-row"><div><h2>비슷한 소리 페달보드</h2><p class="sub">NOISE 페달보드에 있는 이펙터로 비슷한 느낌을 내 봤어요. 실제 사용 장비와는 달라요.</p></div></div>
+      ${boardMini(a.board, true)}
+    </section>` : ""}
+    ${related.length ? `<section class="ar-sec wide">
+      <div class="head-row"><h2>커뮤니티에서 이야기 중</h2><a class="link" href="#community">커뮤니티 가기</a></div>
+      <ul class="ar-posts">${related.map(p => `<li><a href="#post-${p.id}"><span class="ag-type">${esc(p.cat)}</span><b>${esc(p.title)}</b></a></li>`).join("")}</ul>
+    </section>` : ""}
+    ${arNotesSectionHTML(a)}
+    <section class="ar-sec wide">
+      <div class="head-row"><h2>비슷한 기타리스트</h2></div>
+      <div class="ar-grid">${similarAll.map(arCardHTML).join("")}</div>
+    </section>
+    <p class="ar-note">소개 글은 NOISE가 공개된 자료를 바탕으로 짧게 정리했어요. 틀린 내용이 있으면 커뮤니티 질문 게시판에 알려 주세요.</p>`;
+  drawArNotes(a.id);
+}
+/* ---------- 기타리스트: 즐겨찾기 · 한줄평 ---------- */
+const AR_NOTE_SAMPLES = window.NOISE_ARTIST_NOTES || [];
+let arFavs = new Set(), arFavCounts = {}, arMyNoteLikes = new Set(), arOnlyFav = false;
+function lsArt(){ LS.artistFavs = LS.artistFavs || {}; LS.artistNotes = LS.artistNotes || []; LS.artistNoteLikes = LS.artistNoteLikes || {}; LS.artistNotesHidden = LS.artistNotesHidden || []; }
+async function loadArtistMeta(){
+  if (DEMO) {
+    lsArt();
+    arFavs = new Set(me ? LS.artistFavs[me.id] || [] : []);
+    arFavCounts = {}; Object.values(LS.artistFavs).forEach(ids => ids.forEach(id => arFavCounts[id] = (arFavCounts[id] || 0) + 1));
+    arMyNoteLikes = new Set(me ? LS.artistNoteLikes[me.id] || [] : []);
+    return;
+  }
+  if (!sb) return;
+  try {
+    const counts = must(await sb.rpc("artist_fav_counts")) || [];
+    arFavCounts = Object.fromEntries(counts.map(r => [r.artist_id, Number(r.n)]));
+    if (me) {
+      arFavs = new Set(must(await sb.from("artist_favs").select("artist_id").eq("user_id", me.id)).map(r => r.artist_id));
+      arMyNoteLikes = new Set(must(await sb.from("artist_note_likes").select("note_id").eq("user_id", me.id)).map(r => r.note_id));
+    } else { arFavs = new Set(); arMyNoteLikes = new Set(); }
+  } catch(e){}
+}
+async function toggleArFav(id){
+  if (!me) { toast("즐겨찾기는 로그인 후 쓸 수 있어요."); location.hash = "#login"; return null; }
+  const on = !arFavs.has(id);
+  on ? arFavs.add(id) : arFavs.delete(id);
+  arFavCounts[id] = Math.max(0, (arFavCounts[id] || 0) + (on ? 1 : -1));
+  try {
+    if (DEMO) { lsArt(); LS.artistFavs[me.id] = [...arFavs]; lsSave(); }
+    else must(on ? await sb.from("artist_favs").insert({ user_id:me.id, artist_id:id }) : await sb.from("artist_favs").delete().eq("user_id", me.id).eq("artist_id", id));
+  } catch(err) { on ? arFavs.delete(id) : arFavs.add(id); arFavCounts[id] = Math.max(0, (arFavCounts[id] || 0) + (on ? -1 : 1)); toast(errText(err)); return null; }
+  return on;
+}
+async function loadArtistNotes(aid){
+  if (DEMO) {
+    lsArt();
+    const likeN = nid => Object.values(LS.artistNoteLikes).filter(ids => ids.includes(nid)).length;
+    const mine = LS.artistNotes.filter(n => n.artist_id === aid).map(n => ({ id:n.id, name:(lsUser(n.user_id) || {}).nickname || "회원", userId:n.user_id, body:n.body, at:n.created_at, likes:likeN(n.id) }));
+    const samples = AR_NOTE_SAMPLES.filter(n => n.artist_id === aid && !LS.artistNotesHidden.includes(n.id)).map(n => ({ id:n.id, name:n.author_name, userId:null, body:n.body, at:n.created_at, likes:n.base + likeN(n.id) }));
+    return [...mine, ...samples].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  }
+  if (!sb) return AR_NOTE_SAMPLES.filter(n => n.artist_id === aid).map(n => ({ id:n.id, name:n.author_name, userId:null, body:n.body, at:n.created_at, likes:n.base }));
+  const rows = must(await sb.from("artist_notes").select("id,user_id,author_name,body,created_at,profiles(nickname),artist_note_likes(count)").eq("artist_id", aid).order("created_at", { ascending:false }).limit(60));
+  return rows.map(r => ({ id:r.id, name:(r.profiles && r.profiles.nickname) || r.author_name || "회원", userId:r.user_id, body:r.body, at:r.created_at, likes:(r.artist_note_likes && r.artist_note_likes[0] && r.artist_note_likes[0].count) || 0 }));
+}
+async function addArNote(aid, body){
+  body = body.trim();
+  if (!body) throw new Error("한줄평을 적어 주세요.");
+  if (body.length > 200) throw new Error("한줄평은 200자까지 쓸 수 있어요.");
+  if (DEMO) {
+    lsArt();
+    if (LS.artistNotes.filter(n => n.user_id === me.id && Date.parse(n.created_at) > Date.now() - 36e5).length >= 10) throw new Error("한줄평은 1시간에 10개까지 쓸 수 있어요.");
+    LS.artistNotes.unshift({ id:lsId(), artist_id:aid, user_id:me.id, body, created_at:nowISO() }); lsSave(); return;
+  }
+  must(await sb.from("artist_notes").insert({ artist_id:aid, user_id:me.id, body }));
+}
+async function delArNote(id){
+  if (DEMO) {
+    lsArt();
+    const n = LS.artistNotes.find(x => x.id === id);
+    if (n) { if (n.user_id !== me.id && !me.isAdmin) throw new Error("내 한줄평만 지울 수 있어요."); LS.artistNotes = LS.artistNotes.filter(x => x.id !== id); }
+    else { if (!me.isAdmin) throw new Error("내 한줄평만 지울 수 있어요."); LS.artistNotesHidden.push(id); }
+    lsSave(); return;
+  }
+  must(await sb.from("artist_notes").delete().eq("id", id));
+}
+async function toggleArNoteLike(id, btn){
+  if (!me) { toast("좋아요는 로그인 후 누를 수 있어요."); return; }
+  const on = !arMyNoteLikes.has(id);
+  on ? arMyNoteLikes.add(id) : arMyNoteLikes.delete(id);
+  btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); const n = btn.querySelector("span"); n.textContent = Math.max(0, (+n.textContent || 0) + (on ? 1 : -1));
+  try {
+    if (DEMO) { lsArt(); LS.artistNoteLikes[me.id] = [...arMyNoteLikes]; lsSave(); }
+    else must(on ? await sb.from("artist_note_likes").insert({ user_id:me.id, note_id:id }) : await sb.from("artist_note_likes").delete().eq("user_id", me.id).eq("note_id", id));
+  } catch(err){ on ? arMyNoteLikes.delete(id) : arMyNoteLikes.add(id); btn.classList.toggle("on", !on); n.textContent = Math.max(0, (+n.textContent || 0) + (on ? -1 : 1)); toast(errText(err)); }
+}
+function favBtnHTML(a){
+  const on = arFavs.has(a.id), n = arFavCounts[a.id] || 0;
+  return `<button class="btn ${on ? "primary" : "outline"} sm ar-fav" type="button" data-arfav="${a.id}" aria-pressed="${on}">${ICON.heart}<b>${on ? "즐겨찾기 중" : "즐겨찾기"}</b>${n ? `<span class="ar-fav-n">${num(n)}</span>` : ""}</button>`;
+}
+async function drawArNotes(aid){
+  const box = $("#ar-notes"); if (!box) return;
+  let list = [];
+  try { list = await loadArtistNotes(aid); } catch(e){ box.querySelector(".an-list").innerHTML = `<p class="empty">한줄평을 불러오지 못했어요.</p>`; return; }
+  if (!$("#ar-notes") || location.hash !== "#artist-" + aid) return;
+  $("#an-count").textContent = list.length ? ` ${list.length}` : "";
+  box.querySelector(".an-list").innerHTML = list.length ? list.map(n => `<li>
+      ${avatar(n.name)}
+      <div class="an-main"><p class="an-head"><b>${esc(n.name)}</b><span>${esc(when(kstDate(n.at)))}</span></p><p class="an-body">${esc(n.body)}</p></div>
+      <div class="an-act">
+        <button type="button" class="an-like ${arMyNoteLikes.has(n.id) ? "on" : ""}" data-arnlike="${n.id}" aria-pressed="${arMyNoteLikes.has(n.id)}" aria-label="좋아요">${ICON.heart}<span>${n.likes}</span></button>
+        ${me && (n.userId === me.id || me.isAdmin) ? `<button type="button" class="an-del" data-arndel="${n.id}">삭제</button>` : ""}
+      </div></li>`).join("") : `<p class="empty">아직 한줄평이 없어요. 첫 번째로 남겨 보세요.</p>`;
+}
+function arNotesSectionHTML(a){
+  return `<section class="ar-sec wide" id="ar-notes">
+    <div class="head-row"><div><h2>한줄평<span id="an-count"></span></h2><p class="sub">이 기타리스트에 대한 생각을 짧게 남겨 주세요.</p></div></div>
+    ${me ? `<form class="an-form" id="an-form" data-aid="${a.id}">
+        <label class="sr" for="an-body">${esc(a.ko)} 한줄평</label>
+        <input id="an-body" maxlength="200" placeholder="예: 이 사람 때문에 기타를 시작했어요." autocomplete="off">
+        <button class="btn primary sm" type="submit">남기기</button>
+      </form>`
+      : `<div class="an-login"><p>한줄평은 로그인 후 남길 수 있어요.</p><a class="btn outline sm" href="#login">로그인</a></div>`}
+    <ul class="an-list"><li class="an-loading"><p class="sub">불러오는 중…</p></li></ul>
+  </section>`;
+}
+{
+  document.addEventListener("click", async e => {
+    const t = e.target;
+    const f = t.closest("[data-arfav]");
+    if (f) { const id = f.dataset.arfav, on = await toggleArFav(id); if (on === null) return;
+      const a = ARTISTS.find(x => x.id === id); if (a) f.outerHTML = favBtnHTML(a);
+      toast(on ? "즐겨찾기에 담았어요. 내 페이지에서 모아 볼 수 있어요." : "즐겨찾기에서 뺐어요."); return; }
+    const lk = t.closest("[data-arnlike]"); if (lk) { toggleArNoteLike(Number(lk.dataset.arnlike), lk); return; }
+    const dl = t.closest("[data-arndel]");
+    if (dl) { if (!armed(dl, "정말 삭제")) return;
+      try { await delArNote(Number(dl.dataset.arndel)); toast("한줄평을 지웠어요."); drawArNotes(location.hash.slice(8)); } catch(err){ toast(errText(err)); } return; }
+    if (t.closest("[data-arfavonly]")) { if (!me) { toast("즐겨찾기는 로그인 후 쓸 수 있어요."); return; } arOnlyFav = !arOnlyFav; renderArtists(); return; }
+  });
+  document.addEventListener("submit", async e => {
+    if (e.target.id !== "an-form") return;
+    e.preventDefault();
+    const form = e.target, input = form.querySelector("#an-body"), btn = form.querySelector("button");
+    btn.disabled = true;
+    try { await addArNote(form.dataset.aid, input.value); input.value = ""; toast("한줄평을 남겼어요."); await drawArNotes(form.dataset.aid); }
+    catch(err){ toast(errText(err)); }
+    finally { btn.disabled = false; }
+  });
+}
+
+/* ---------- 나랑 맞는 기타리스트 테스트 ---------- */
+const arBirth = a => parseInt(a.life, 10);
+function arFeat(a){
+  if (a._f) return a._f;
+  const tone = new Set(), style = new Set(), b = a.board, txt = a.sound + " " + a.line;
+  if (a.tags.includes("메탈") || b.includes("hx-stomp") && a.tags.includes("메탈")) tone.add("heavy");
+  if (b.includes("big-muff")) { tone.add("heavy"); tone.add("crunch"); }
+  if (b.some(s => ["ts9","bd-2","klon-ktr"].includes(s))) tone.add("crunch");
+  if (b.some(s => ["bigsky","dd-3t"].includes(s))) tone.add("space");
+  if (!b.length || a.tags.some(t => ["어쿠스틱","재즈","클래식","컨트리","핑거스타일"].includes(t)) || /클린|맑/.test(txt)) tone.add("clean");
+  if (/리프/.test(txt)) style.add("riff");
+  if (/솔로|속주|레가토|스윕|빠른|피킹/.test(txt)) style.add("solo");
+  if (/멜로디|비브라토|노래|서정|감정|선율/.test(txt)) style.add("melody");
+  if (/리듬|커팅|그루브|16비트|코드/.test(txt)) style.add("rhythm");
+  if (/핑거|손가락|엄지|트래비스|태핑|퍼커션/.test(txt) || a.tags.includes("핑거스타일")) style.add("finger");
+  const by = arBirth(a), era = by <= 1950 ? "classic" : by <= 1970 ? "mid" : "modern";
+  const r = a.gear[0].r, shape = /strat|az2204/.test(r) ? "strat" : /tele/.test(r) ? "tele" : /acoustic|martin|taylor|yamaha/.test(r) ? "acoustic" : "lp";
+  return a._f = { tone, style, era, shape };
+}
+const QUIZ = [
+  { q:"요즘 제일 많이 듣는 음악은?", w:3, k:"genre", opts:[
+    ["록", ["록","하드록","얼터너티브","펑크 록"]], ["블루스", ["블루스"]], ["메탈", ["메탈"]], ["재즈·퓨전", ["재즈","퓨전","집시 재즈"]],
+    ["펑크·팝·소울", ["펑크(Funk)","팝","소울","디스코"]], ["어쿠스틱·클래식", ["어쿠스틱","핑거스타일","클래식","플라멩코","컨트리"]]] },
+  { q:"끌리는 기타 소리는?", w:2, k:"tone", opts:[["맑고 깨끗한 소리","clean"],["살짝 찌그러진 크런치","crunch"],["거칠고 두꺼운 디스토션","heavy"],["넓게 퍼지는 공간감","space"]] },
+  { q:"기타로 해 보고 싶은 건?", w:2, k:"style", opts:[["귀에 꽂히는 리프","riff"],["화려한 솔로","solo"],["노래하는 멜로디","melody"],["그루브 있는 리듬","rhythm"],["손가락으로 혼자 연주","finger"]] },
+  { q:"어느 시대 음악이 좋아요?", w:1, k:"era", opts:[["1960~70년대 고전","classic"],["1980~90년대","mid"],["2000년대 이후","modern"],["상관없어요",null]] },
+  { q:"들고 싶은 기타는?", w:1.5, k:"shape", opts:[["스트랫","strat"],["레스폴·SG","lp"],["텔레캐스터","tele"],["어쿠스틱","acoustic"],["상관없어요",null]] }
+];
+let quizStep = 0, quizAns = [];
+function quizScore(){
+  return ARTISTS.map((a, idx) => {
+    const f = arFeat(a), why = []; let s = 0;
+    QUIZ.forEach((Q, i) => { const pick = quizAns[i]; if (pick == null) return; const [label, v] = Q.opts[pick]; if (v == null) return;
+      let hit = false;
+      if (Q.k === "genre") hit = a.tags.some(t => v.includes(t));
+      else if (Q.k === "tone") hit = f.tone.has(v);
+      else if (Q.k === "style") hit = f.style.has(v);
+      else hit = f[Q.k] === v;
+      if (hit) { s += Q.w; why.push(label); } });
+    return { a, s:s - idx * 0.004, why };
+  }).sort((x, y) => y.s - x.s);
+}
+function renderQuiz(){
+  const v = $("#quiz-view");
+  if (quizStep < QUIZ.length) {
+    const Q = QUIZ[quizStep];
+    v.innerHTML = `<div class="qz">
+      <div class="qz-top"><a class="back" href="#artists">기타리스트로</a><span class="qz-step">${quizStep + 1} / ${QUIZ.length}</span></div>
+      <div class="qz-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${QUIZ.length}" aria-valuenow="${quizStep}"><span style="width:${quizStep / QUIZ.length * 100}%"></span></div>
+      <h2 class="qz-q">${esc(Q.q)}</h2>
+      <div class="qz-opts">${Q.opts.map(([label], i) => `<button type="button" class="qz-opt ${quizAns[quizStep] === i ? "on" : ""}" data-qz="${i}">${esc(label)}</button>`).join("")}</div>
+      ${quizStep ? `<button type="button" class="linkish qz-prev" data-qzprev>이전 질문</button>` : ""}
+    </div>`;
+    const first = v.querySelector(".qz-opt"); if (first && document.activeElement && document.activeElement.closest && document.activeElement.closest(".qz")) first.focus();
+    return;
+  }
+  const ranked = quizScore(), top = ranked[0], a = top.a, rest = ranked.slice(1, 4).map(r => r.a);
+  try { localStorage.setItem("noise-quiz", a.id); } catch(e){}
+  v.innerHTML = `<div class="qz qz-done">
+    <div class="qz-top"><a class="back" href="#artists">기타리스트로</a><span class="qz-step">결과</span></div>
+    <p class="qz-kicker">당신과 가장 잘 맞는 기타리스트는</p>
+    <a class="qz-result" href="#artist-${a.id}">
+      <span class="ar-mono big" aria-hidden="true">${esc(arInitials(a))}</span>
+      <span class="qr-copy"><b>${esc(a.ko)}</b><span class="ar-en">${esc(a.name)}</span><span class="qr-line">${esc(a.line)}</span>
+        ${top.why.length ? `<span class="qr-why">${top.why.map(w => `<em>${esc(w)}</em>`).join("")}</span>` : ""}</span>
+      <img src="gear-${a.gear[0].r}.webp" alt="">
+    </a>
+    <div class="qr-actions">
+      <a class="btn primary" href="#artist-${a.id}">${esc(a.ko)} 페이지 보기</a>
+      ${a.board.length ? `<button class="btn outline" type="button" data-loadboard="${esc(a.board.join(","))}">비슷한 소리 페달보드 불러오기</button>` : ""}
+      <button class="btn outline" type="button" data-qzshare="${a.id}">결과 링크 복사</button>
+      <button class="btn outline" type="button" data-qzagain>다시 하기</button>
+    </div>
+    <h3 class="qr-sub">이런 기타리스트도 잘 맞아요</h3>
+    <div class="ar-grid">${rest.map(arCardHTML).join("")}</div>
+  </div>`;
+}
+{
+  document.addEventListener("click", async e => {
+    const t = e.target;
+    const o = t.closest("[data-qz]"); if (o) { quizAns[quizStep] = Number(o.dataset.qz); quizStep++; renderQuiz(); window.scrollTo(0, 0); return; }
+    if (t.closest("[data-qzprev]")) { quizStep = Math.max(0, quizStep - 1); renderQuiz(); return; }
+    if (t.closest("[data-qzagain]")) { quizStep = 0; quizAns = []; renderQuiz(); window.scrollTo(0, 0); return; }
+    const sh = t.closest("[data-qzshare]");
+    if (sh) { const url = location.href.split("#")[0] + "#artist-" + sh.dataset.qzshare;
+      try { await navigator.clipboard.writeText(url); toast("링크를 복사했어요. 친구에게 보내 보세요."); }
+      catch(err){ toast("복사하지 못했어요. 주소창의 링크를 직접 복사해 주세요."); } return; }
+  });
+}
+
+/* ---------- 연대별 타임라인 ---------- */
+const DECADE_NOTE = {
+  1890:"클래식 기타를 콘서트홀로 올린 세대예요.",
+  1910:"델타 블루스와 집시 재즈, 일렉 기타의 시작을 만든 세대예요.",
+  1920:"일렉 기타가 처음 무대에 오르던 시절, 블루스·재즈·컨트리의 거장들이에요.",
+  1930:"로큰롤, 시카고 블루스, 서프 기타를 만든 세대예요.",
+  1940:"1960~70년대 록의 황금기를 연 세대예요.",
+  1950:"하드록과 헤비메탈, 재즈 퓨전이 꽃핀 1970~80년대의 주인공들이에요.",
+  1960:"1980~90년대 메탈, 얼터너티브, 속주 붐을 이끈 세대예요.",
+  1970:"1990년대 말부터 2000년대 록과 블루스 록을 이끈 세대예요.",
+  1980:"유튜브와 함께 새로운 연주법을 보여 준 세대예요.",
+  1990:"가장 젊은 세대예요."
+};
+function renderTimeline(){
+  const groups = {};
+  [...ARTISTS].sort((a, b) => arBirth(a) - arBirth(b) || a.ko.localeCompare(b.ko, "ko")).forEach(a => { const d = Math.floor(arBirth(a) / 10) * 10; (groups[d] = groups[d] || []).push(a); });
+  const ds = Object.keys(groups).map(Number).sort((a, b) => a - b);
+  $("#tl-nav").innerHTML = ds.map(d => `<a href="#timeline" data-tlgo="${d}">${d}년대</a>`).join("");
+  $("#tl-list").innerHTML = ds.map(d => `<section class="tl-dec" id="tl-${d}">
+      <header class="tl-head"><h3>${d}<small>년대생</small></h3><p>${esc(DECADE_NOTE[d] || "")}</p><span class="tl-n">${groups[d].length}명</span></header>
+      <ol class="tl-row">${groups[d].map(a => `<li><a href="#artist-${a.id}">
+        <span class="tl-year">${arBirth(a)}</span>
+        <img src="gear-${a.gear[0].r}.webp" alt="" loading="lazy">
+        <b>${esc(a.ko)}</b><span class="tl-en">${esc(a.name)}</span>
+        <span class="tl-tags">${a.tags.slice(0, 2).map(esc).join(" · ")}</span>
+      </a></li>`).join("")}</ol>
+    </section>`).join("");
+}
+document.addEventListener("click", e => { const g = e.target.closest("[data-tlgo]"); if (!g) return; e.preventDefault(); const s = $("#tl-" + g.dataset.tlgo); if (s) s.scrollIntoView({ behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }); });
+
+const HOME_PICKS = ["john-mayer","jimi-hendrix","stevie-ray-vaughan","slash","philip-sayce","shin-joong-hyun"];
+const GENRE_TILES = [["록","록"],["블루스","블루스"],["메탈","메탈"],["재즈","재즈"],["펑크(Funk)","펑크(Funk)"],["어쿠스틱","어쿠스틱"],["컨트리","컨트리"],["국내","국내"],["일본","일본"]];
+function arByTag(t){ return ARTISTS.filter(a => a.tags.includes(t) || (t === "어쿠스틱" && a.tags.includes("핑거스타일"))); }
+function renderHomeArtist(){
+  if (!ARTISTS.length) return;
+  $("#home-picks").innerHTML = `<span>많이 찾는 기타리스트</span>` + HOME_PICKS.map(id => ARTISTS.find(a => a.id === id)).filter(Boolean).map(a => `<a href="#artist-${a.id}">${esc(a.ko)}</a>`).join("");
+  $("#home-genres").innerHTML = GENRE_TILES.map(([t, label]) => { const list = arByTag(t); if (!list.length) return "";
+    return `<a class="genre" href="#artists" data-argo="${esc(t)}"><b>${esc(label)}</b><span>${list.length}명</span><span class="g-names">${list.slice(0, 3).map(x => esc(x.ko)).join(", ")}</span><img src="gear-${list[0].gear[0].r}.webp" alt="" loading="lazy"></a>`; }).join("");
+  const d = Math.floor(Date.now() / 86400000), a = ARTISTS[d % ARTISTS.length];
+  $("#home-artist").innerHTML = `<div class="head-row"><div><h2>오늘의 기타리스트</h2><p class="sub">매일 한 명씩, 그 사람의 소리와 장비를 소개해요.</p></div><a class="link" href="#artists">전체 보기</a></div>
+    <a class="today-ar" href="#artist-${a.id}">
+      <span class="ar-mono big" aria-hidden="true">${esc(arInitials(a))}</span>
+      <span class="ta-copy"><span class="ar-tags">${a.tags.map(t => `<span>${esc(t)}</span>`).join("")}</span><b>${esc(a.ko)}</b><span class="ar-en">${esc(a.name)}</span><span class="ta-line">${esc(a.line)}</span><span class="ta-songs">대표곡 · ${a.songs.slice(0, 3).map(esc).join(", ")}</span></span>
+      <img src="gear-${a.gear[0].r}.webp" alt="" loading="lazy">
+    </a>`;
+}
+{
+  const hq = $("#home-ar-q"), sug = $("#home-ar-sug");
+  let sel = -1;
+  const hits = () => { const q = hq.value.trim(); return q ? ARTISTS.filter(x => arMatch(x, q)).slice(0, 6) : []; };
+  const drawSug = () => { const h = hits(); sel = -1;
+    if (!hq.value.trim()) { sug.hidden = true; return; }
+    sug.innerHTML = h.length ? h.map((x, i) => `<a href="#artist-${x.id}" role="option" data-i="${i}"><b>${esc(x.ko)}</b><span>${esc(x.name)}</span><em>${esc(x.tags.slice(0, 2).join(" · "))}</em></a>`).join("")
+      : `<p>사전에 없는 이름이에요. 찾기를 누르면 위키백과에서 찾아볼게요.</p>`;
+    sug.hidden = false; };
+  hq.addEventListener("input", drawSug);
+  hq.addEventListener("keydown", e => { const items = [...sug.querySelectorAll("a")]; if (!items.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; items.forEach((it, i) => it.classList.toggle("on", i === sel)); }
+    if (e.key === "Escape") sug.hidden = true; });
+  $("#home-ar-form").addEventListener("submit", e => { e.preventDefault();
+    const items = [...sug.querySelectorAll("a")], q = hq.value.trim();
+    if (sel >= 0 && items[sel]) { location.hash = items[sel].getAttribute("href"); }
+    else if (!q) { location.hash = "#artists"; }
+    else { const h = hits(); if (h.length === 1) location.hash = "#artist-" + h[0].id; else { $("#ar-q").value = q; arTag = "전체"; location.hash = "#artists"; if (!h.length) setTimeout(() => wikiSearch(q), 50); } }
+    sug.hidden = true; hq.value = ""; });
+  document.addEventListener("click", e => { if (!e.target.closest("#home-ar-form")) sug.hidden = true;
+    const g = e.target.closest("[data-argo]"); if (g) { arTag = g.dataset.argo; $("#ar-q").value = ""; } });
+}
+{
+  let t = null;
+  $("#ar-q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(renderArtists, 120); });
+  $("#ar-form").addEventListener("submit", e => { e.preventDefault(); const q = $("#ar-q").value.trim(); renderArtists(); if (q && !arList().length) wikiSearch(q); else if (arList().length === 1) location.hash = "#artist-" + arList()[0].id; });
+  document.addEventListener("click", e => {
+    const t = e.target;
+    const tg = t.closest("[data-artag]"); if (tg) { arTag = tg.dataset.artag; renderArtists(); return; }
+    const w = t.closest("[data-wiki]"); if (w) { wikiSearch(w.dataset.wiki); return; }
+    const wt = t.closest("[data-wikit]"); if (wt) { wikiShow(wt.dataset.wikil, wt.dataset.wikit); return; }
+    const gq = t.closest("[data-gearq]"); if (gq) { cat = "전체"; $("#q").value = gq.dataset.gearq; $("#onsale").checked = true; shown = 12; location.hash = "#market"; renderMarket(); return; }
+  });
+}
+
 /* ================= 페이지 전환 ================= */
-const views = ["home","market","community","login","signup","sell","chat","me","board","admin"];
+const views = ["home","market","community","login","signup","sell","chat","me","board","admin","artists","quiz","timeline"];
 function route(){
   const h = location.hash.slice(1);
-  let v = h.startsWith("post-") ? "post" : h.startsWith("item-") ? "item" : h.startsWith("chat-") ? "chat" : h.startsWith("seller-") ? "seller" : h.startsWith("edit-") ? "sell" : (views.includes(h) ? h : "home");
+  let v = h.startsWith("post-") ? "post" : h.startsWith("item-") ? "item" : h.startsWith("chat-") ? "chat" : h.startsWith("seller-") ? "seller" : h.startsWith("edit-") ? "sell" : h.startsWith("artist-") ? "artist" : (views.includes(h) ? h : "home");
   if (h.startsWith("edit-")) { if (!openEdit(Number(h.slice(5)))) return; } else resetSellForm();
   if (v !== "chat") stopChatSync();
   if (me && (v === "login" || v === "signup")) v = "home";
   if (v === "sell" && !me) { toast("판매 글은 로그인 후 쓸 수 있어요."); location.hash = "#login"; return; }
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
-  const navV = v === "post" ? "community" : v === "item" || v === "seller" ? "market" : v;
+  const navV = v === "post" ? "community" : v === "item" || v === "seller" ? "market" : v === "artist" || v === "quiz" || v === "timeline" ? "artists" : v;
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === navV));
   closeItem(); window.scrollTo(0, 0);
   if (v === "post") showPost(h.slice(5));
@@ -1814,6 +2260,10 @@ function route(){
   if (v === "me") renderMe();
   if (v === "seller") { let n = h.slice(7); try { n = decodeURIComponent(n); } catch(e){} renderSeller(n); }
   if (v === "board") renderBoard();
+  if (v === "artists") renderArtists();
+  if (v === "quiz") { if (quizStep >= QUIZ.length && !quizAns.length) quizStep = 0; renderQuiz(); }
+  if (v === "timeline") renderTimeline();
+  if (v === "artist") renderArtist(h.slice(7));
   if (v === "admin") renderAdmin();
   const on = document.querySelector(".view.on"); if (on) { on.classList.remove("enter"); void on.offsetWidth; on.classList.add("enter"); }
 
@@ -1829,16 +2279,16 @@ function renderPromo(){
   $("#promo-count").textContent = num(n);
   $("#promo").hidden = closed || !n;
 }
-function renderAll(){ computeHot(); renderHome(); renderMarket(); renderPosts(); renderSaved(); renderPromo(); renderBoard(); }
+function renderAll(){ computeHot(); renderHome(); renderHomeArtist(); renderMarket(); renderPosts(); renderSaved(); renderPromo(); renderBoard(); }
 
 /* ================= 홈 그림 ================= */
 $("#hero-art").innerHTML = `<div class="stage-in">
   <div class="spot s1"></div><div class="spot s2"></div><div class="spot s3"></div>
-  <div class="gear g-strat"><img class="render" src="images/gear/cv-60s-strat.webp" alt=""></div>
-  <div class="gear g-lp"><img class="render" src="images/gear/lp-50s-goldtop.webp" alt=""></div>
-  <div class="gear g-amp"><img class="render" src="images/gear/deluxe-reverb.webp" alt=""></div>
-  <div class="gear g-p1"><img class="render" src="images/gear/bd-2.webp" alt=""></div>
-  <div class="gear g-p2"><img class="render" src="images/gear/ts9.webp" alt=""></div>
+  <div class="gear g-strat"><img class="render" src="gear-cv-60s-strat.webp" alt=""></div>
+  <div class="gear g-lp"><img class="render" src="gear-lp-50s-goldtop.webp" alt=""></div>
+  <div class="gear g-amp"><img class="render" src="gear-deluxe-reverb.webp" alt=""></div>
+  <div class="gear g-p1"><img class="render" src="gear-bd-2.webp" alt=""></div>
+  <div class="gear g-p2"><img class="render" src="gear-ts9.webp" alt=""></div>
   <div class="floor"></div>
 </div>`;;
 {
@@ -1856,7 +2306,7 @@ renderAccount(); renderAll(); route();
   await loadMe(); await loadData(); await Promise.all([loadConvs(), syncSaves(), loadNotes(), loadMyLikes()]); startRealtime(); startNotes(); renderAccount(); renderAll(); route();
   if (sb) sb.auth.onAuthStateChange(async (event) => {
     if (event === "SIGNED_OUT" && me) { me = null; await loadData(); renderAccount(); renderAll(); }
-    if (event === "SIGNED_OUT") { convs = []; unread = {}; notes = []; myPostLikes = new Set(); myCommentLikes = new Set(); renderChatBadge(); renderBellCount();
+    if (event === "SIGNED_OUT") { arFavs = new Set(); arMyNoteLikes = new Set(); convs = []; unread = {}; notes = []; myPostLikes = new Set(); myCommentLikes = new Set(); renderChatBadge(); renderBellCount();
       if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; } if (noteChannel) { sb.removeChannel(noteChannel); noteChannel = null; } if (noteTimer) { clearInterval(noteTimer); noteTimer = null; } }
     if (event === "SIGNED_IN") { setTimeout(async () => { if (!me) await loadMe(); await Promise.all([loadConvs(), syncSaves(), loadNotes(), loadMyLikes()]); startRealtime(); startNotes(); renderAccount(); renderAll(); }, 300); }
   });
