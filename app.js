@@ -512,9 +512,24 @@ function renderAccount(){
   $("#admin-foot").hidden = !(me && me.isAdmin);
   renderWriteBox();
 }
+function clearMyState(){
+  arFavs = new Set(); arMyNoteLikes = new Set(); convs = []; unread = {}; notes = []; myPostLikes = new Set(); myCommentLikes = new Set();
+  if (sb) { if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; } if (noteChannel) { sb.removeChannel(noteChannel); noteChannel = null; } }
+  if (noteTimer) { clearInterval(noteTimer); noteTimer = null; }
+  renderChatBadge(); renderBellCount();
+}
+let loggingOut = false;
 async function logout(){
-  if (sb) await sb.auth.signOut(); else if (DEMO) { LB.logout(); arFavs = new Set(); arMyNoteLikes = new Set(); convs = []; unread = {}; notes = []; myPostLikes = new Set(); myCommentLikes = new Set(); renderChatBadge(); renderBellCount(); }
-  me = null; await loadData(); renderAccount(); renderAll(); route(); toast("로그아웃되었습니다.");
+  if (loggingOut) return; loggingOut = true;
+  try {
+    if (sb) {
+      // 서버 응답이 늦어도 화면은 바로 로그아웃되게 3초까지만 기다려요
+      try { await Promise.race([sb.auth.signOut({ scope:"local" }), new Promise(r => setTimeout(r, 3000))]); } catch(e){}
+      try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token$/.test(k)).forEach(k => localStorage.removeItem(k)); } catch(e){}
+    } else if (DEMO) LB.logout();
+    me = null; clearMyState();
+    await loadData(); renderAccount(); renderAll(); route(); toast("로그아웃되었습니다.");
+  } finally { loggingOut = false; }
 }
 
 /* ================= 홈 ================= */
@@ -2307,9 +2322,8 @@ renderAccount(); renderAll(); route();
   if (LIB_FAIL) $("#preview-bar").textContent = "로그인 기능을 불러오지 못했어요. 네트워크를 확인하고 새로고침해 주세요.";
   await loadMe(); await loadData(); await Promise.all([loadConvs(), syncSaves(), loadNotes(), loadMyLikes()]); startRealtime(); startNotes(); renderAccount(); renderAll(); route();
   if (sb) sb.auth.onAuthStateChange(async (event) => {
-    if (event === "SIGNED_OUT" && me) { me = null; await loadData(); renderAccount(); renderAll(); }
-    if (event === "SIGNED_OUT") { arFavs = new Set(); arMyNoteLikes = new Set(); convs = []; unread = {}; notes = []; myPostLikes = new Set(); myCommentLikes = new Set(); renderChatBadge(); renderBellCount();
-      if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; } if (noteChannel) { sb.removeChannel(noteChannel); noteChannel = null; } if (noteTimer) { clearInterval(noteTimer); noteTimer = null; } }
+    // 이 안에서 Supabase를 바로 기다리면 로그인 잠금이 서로 막혀 멈출 수 있어서, 한 박자 뒤에 처리해요
+    if (event === "SIGNED_OUT" && me && !loggingOut) { setTimeout(async () => { me = null; clearMyState(); await loadData(); renderAccount(); renderAll(); route(); }, 0); }
     if (event === "SIGNED_IN") { setTimeout(async () => { if (!me) await loadMe(); await Promise.all([loadConvs(), syncSaves(), loadNotes(), loadMyLikes()]); startRealtime(); startNotes(); renderAccount(); renderAll(); }, 300); }
   });
 })();
