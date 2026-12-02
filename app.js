@@ -286,7 +286,9 @@ function mapReview(r){
     seller:(r.seller && r.seller.nickname) || r.seller_name || "탈퇴한 회원", sellerId:r.seller_id || null,
     reviewer:(r.reviewer && r.reviewer.nickname) || r.reviewer_name || "탈퇴한 회원", reviewerId:r.reviewer_id || null };
 }
+let loadErr = "";
 async function loadData(){
+  loadErr = "";
   if (DEMO) {
     if (!LS) lsInit();
     market = LS.listings.map(mapListing);
@@ -297,12 +299,12 @@ async function loadData(){
       market = must(await sb.from("listings")
         .select("id,user_id,seller_name,category,title,kind,label,tint,price,condition,content,region,status,views,likes,is_sample,photos,created_at,prev_price,price_dropped_at,bumped_at,profiles(nickname)")
         .order("created_at", { ascending:false })).map(mapListing);
-    } catch(e){ market = []; toast(errText(e)); }
+    } catch(e){ market = []; loadErr = "매물: " + ((e && e.message) || e); toast(errText(e)); }
     try {
       posts = must(await sb.from("posts")
         .select("id,user_id,author_name,cat,title,body,views,likes,pinned,is_sample,board,photos,accepted_comment,created_at,profiles(nickname),comments(count),post_likes(count)")
         .order("created_at", { ascending:false })).map(mapPost);
-    } catch(e){ posts = []; }
+    } catch(e){ posts = []; loadErr = (loadErr ? loadErr + " / " : "") + "글: " + ((e && e.message) || e); }
     try {
       reviews = must(await sb.from("reviews")
         .select("id,listing_id,rating,body,created_at,seller_id,reviewer_id,seller_name,reviewer_name,seller:profiles!reviews_seller_id_fkey(nickname),reviewer:profiles!reviews_reviewer_id_fkey(nickname)")
@@ -629,7 +631,7 @@ function renderMarket(){
   $("#tabs").innerHTML = cats.map(c => `<button class="tab ${c===cat?"on":""}" data-cat="${c}" role="tab" aria-selected="${c===cat}">${c}</button>`).join("");
   $("#mine-wrap").hidden = !me;
   $("#m-count").textContent = `매물 ${num(list.length)}개`;
-  $("#market-list").innerHTML = list.length ? list.slice(0, shown).map(cardHTML).join("") : `<p class="empty">조건에 맞는 매물이 없습니다.</p>`;
+  $("#market-list").innerHTML = list.length ? list.slice(0, shown).map(cardHTML).join("") : (loadErr ? `<p class="empty load-err">매물을 불러오지 못했어요.<br><small>${esc(loadErr)}</small></p>` : `<p class="empty">조건에 맞는 매물이 없습니다.</p>`);
   $("#m-more").hidden = list.length <= shown;
 }
 let openId = null, pendingOpen = null;
@@ -833,7 +835,7 @@ function renderPosts(){
   const list = sortPosts(posts.filter(p => (pcat === "전체" || p.cat === pcat) && (p.title + p.body).toLowerCase().includes(q)));
   const pages = Math.max(1, Math.ceil(list.length / PER));
   page = Math.min(page, pages);
-  $("#posts").innerHTML = list.length ? list.slice((page-1)*PER, page*PER).map(rowHTML).join("") : `<p class="empty">글이 없습니다.</p>`;
+  $("#posts").innerHTML = list.length ? list.slice((page-1)*PER, page*PER).map(rowHTML).join("") : (loadErr ? `<p class="empty load-err">글을 불러오지 못했어요.<br><small>${esc(loadErr)}</small></p>` : `<p class="empty">글이 없습니다.</p>`);
   $("#pager").innerHTML = pages > 1 ? Array.from({length:pages}, (_,i) => `<button class="pg ${i+1===page?"on":""}" data-page="${i+1}">${i+1}</button>`).join("") : "";
   $("#side-popular").innerHTML = popular(30).map(rankHTML).join("");
   $("#p-note").hidden = !posts.some(p => p.sample);

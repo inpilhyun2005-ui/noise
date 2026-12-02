@@ -1148,3 +1148,4 @@ a.seller:hover{border-color:var(--line-2)}
 .foot-nav{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:960px){.foot-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.account .me>span:not(.avatar){display:none}.account .admin-link{display:none!important}#search-btn{display:none}.account #logout{padding:0 6px;font-size:13px}}
 .tl-row b,.tl-head h3{color:#fff}
+.load-err small{display:block;margin-top:8px;color:var(--err);font-size:13px;word-break:break-all}
